@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>灰稿生图</title>
+<style>body{background:#efefeb;color:#202321;font:16px system-ui;margin:4vh auto;width:min(94%,1100px)}header,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}h1{font-size:25px;margin:0 auto 0 0}button,select{border:0;background:white;padding:10px 14px;border-radius:7px;font:inherit;cursor:pointer}button:hover{background:#ddd}#save{background:#174d41;color:white}canvas{width:100%;display:block;margin:18px auto;touch-action:none;cursor:crosshair;box-shadow:0 4px 18px #0001}p{color:#58635e;font-size:14px}input{width:105px}</style>
+<header><h1>灰稿生图</h1><button id="undo">撤销</button><button id="clear">清空</button><button id="save">导出 PNG ↓</button></header>
+<p>拖动画形状。深色放主体，浅色做背景，白色留给想保留的空间。</p>
+<nav><select id="tool" aria-label="工具"><option>矩形</option><option>椭圆</option><option>画笔</option></select><select id="tone" aria-label="灰度"><option value="40">深灰</option><option value="125">中灰</option><option value="205">浅灰</option><option value="255">白色</option></select><label>角度 <input type="range" id="rot" min="-90" max="90" value="0"></label><label>笔宽 <input type="range" id="size" min="5" max="200" value="35"></label></nav>
+<canvas width="1920" height="1080"></canvas>
+<nav>试试样例<button>叠层</button><button>斜切</button><button>中轴</button></nav><p>导出后将 PNG 发给带有灰稿生图 Skill 的 AI。可以只说「直接出图」。</p>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d');
+let stack=[],items=[],live=null;
+function paint(){
+g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+for(let [type,d,a,b,p] of live?[...items,live]:items){
+let [[x,y],[u,v]]=p;g.save();g.fillStyle=g.strokeStyle='rgb('+[d,d,d]+')';
+if(type===2){g.beginPath();g.lineWidth=b;g.lineCap=g.lineJoin='round';g.moveTo(x,y);for(let pt of p)g.lineTo(...pt);g.stroke()}
+else{g.translate((x+u)/2,(y+v)/2);g.rotate(a*Math.PI/180);if(type===0)g.fillRect((x-u)/2,(y-v)/2,u-x,v-y);else{g.beginPath();g.ellipse(0,0,Math.abs(u-x)/2,Math.abs(v-y)/2,0,0,7);g.fill()}}g.restore()}}
+function change(next){stack.push(items);items=next;paint()}
+function point(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*1920/r.width,(e.clientY-r.top)*1080/r.height]}
+c.onpointerdown=e=>{if(live)return;c.setPointerCapture(e.pointerId);live=[$('#tool').selectedIndex,+$('#tone').value,+$('#rot').value,+$('#size').value,[point(e),point(e)]]};
+c.onpointermove=e=>{if(!live||!c.hasPointerCapture(e.pointerId))return;if(live[0]===2)live[4].push(point(e));else live[4][1]=point(e);paint()};
+c.onpointerup=e=>{if(!live||!c.hasPointerCapture(e.pointerId))return;c.onpointermove(e);let old=live;live=null;change([...items,old])};
+c.onpointercancel=()=>{live=null;paint()};
+$('#clear').onclick=()=>change([]);$('#undo').onclick=()=>{items=stack.pop()||items;paint()};
+$('#save').onclick=()=>{let a=document.createElement('a');a.href=c.toDataURL();a.download='grey-sketch.png';a.click()};
+const sets=[[[0,0,1920,1080,160],[0,340,1920,740,130],[277,166,904,794,198],[1135,254,1663,782,191],[476,199,881,604,75],[905,491,1394,980,106],[933,452,1436,955,49]],[[0,230,1920,535,195],[758,48,941,880,57,-17],[915,196,1230,511,100,17]],[[0,0,1920,1080,152],[0,550,1920,780,194],[194,149,440,1080,47],[1470,0,1724,953,47],[635,147,1282,933,79],[729,204,1184,659,221]]];
+document.querySelectorAll('nav button').forEach((el,i)=>el.onclick=()=>change(sets[i].map(([x,y,u,v,d,a=0])=>[0,d,a,1,[[x,y],[u,v]]])));paint()
+</script></html>
